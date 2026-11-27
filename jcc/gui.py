@@ -674,24 +674,11 @@ class GuiState:
                 "obsidian": self.obsidian_link(receipts.receipt_rel(rid))}
 
     def update_action(self, body: dict) -> dict:
-        """Check for an update, fetch it, choose how updates happen, or install now. Raises ValueError with a sentence."""
+        """Legacy clients cannot re-enable self-updates."""
         from jcc import updates
-        action = body.get("action")
-        if action == "mode":
+        if body.get("action") == "mode":
             return updates.set_mode(self.cfg, body.get("mode"))
-        if action == "check":
-            found = updates.check(self.cfg)
-            if found.get("available") and found.get("signed") and not updates.ready(self.cfg):
-                threading.Thread(target=lambda: _quietly(updates.download, self.cfg), name="update-download", daemon=True).start()
-            return updates.status(self.cfg)
-        if action == "install":
-            running, _ = self.jobs()
-            if any(job.get("status") in ("running", "queued") for job in running):
-                raise ValueError("A coding job is running. Install the update when it has finished.")
-            if not updates.ready(self.cfg):
-                updates.download(self.cfg)                        # (a signed update that was not fetched yet)
-            return updates.start_install(self.cfg, start="background")
-        raise ValueError("Unknown update action.")
+        raise updates.UpdateError(updates.DISABLED_REASON)
 
     def jobs(self) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         running, approvals = [], []
@@ -1994,12 +1981,6 @@ def serve(port: int = 8765, open_browser: bool = True, watch: bool = True,
                 state.add_log("Routines: " + str(problem)[:200])
     threading.Thread(target=routine_loop, name="routines", daemon=True).start()
 
-    def update_loop():
-        # Updates (jcc/updates.py): asks GitHub once a day which version is newest and, set to automatic, fetches a
-        # signed one in the background. Installing happens when JARVIS next starts, or when the owner presses Install.
-        from jcc import updates
-        updates.background(state.cfg, state.stop)
-    threading.Thread(target=update_loop, name="updates", daemon=True).start()
     threading.Thread(target=lambda: _quietly(review.tidy, state.cfg), name="tidy-reviews", daemon=True).start()
     # A sound left lowered by a crash while JARVIS was listening is put back.
     threading.Thread(target=lambda: _quietly(lambda: __import__("jcc.ducking", fromlist=["Ducker"]).Ducker(state.cfg.state_dir).recover()), name="sound-back", daemon=True).start()

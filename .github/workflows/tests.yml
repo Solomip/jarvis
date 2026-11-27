@@ -231,7 +231,7 @@ jobs:
           bash "$RUNNER_TEMP/JARVIS3/uninstall.sh" --quiet
           rm -rf "$vault"
           [ "$ok" = True ] || { echo "JARVIS opened from its icon could not reach the notes in Documents"; exit 1; }
-      - name: An update installed by JARVIS's own helper and started again, and one that fails, rolled back
+      - name: Prepared self-updates are refused by the legacy helper
         if: ${{ !cancelled() }}
         run: |
           python installer/mac/build.py --out "$RUNNER_TEMP/upd"
@@ -256,16 +256,15 @@ jobs:
                       new.writestr(info, data)
               open(target + ".sha256", "w").write(hashlib.sha256(open(target, "rb").read()).hexdigest())
           MAKE
-          "$py" -I jcc/update_helper.py --package "$RUNNER_TEMP/upd/9.9.9.zip" --sha256 "$(cat "$RUNNER_TEMP/upd/9.9.9.zip.sha256")" \
-            --version 9.9.9 --app-dir "$app" --state "$state" --start background
-          [ "$(cat "$app/VERSION")" = 9.9.9 ] || { echo "the app is not the new version"; exit 1; }
-          curl -fsS -o /dev/null http://127.0.0.1:8765/ || { echo "the new version does not answer"; exit 1; }
-          echo "updated to 9.9.9 by the helper: stopped, installed, started again, and it answers"
+          original_version="$(cat "$app/VERSION")"
+          if "$py" -I jcc/update_helper.py --package "$RUNNER_TEMP/upd/9.9.9.zip" --sha256 "$(cat "$RUNNER_TEMP/upd/9.9.9.zip.sha256")" \
+            --version 9.9.9 --app-dir "$app" --state "$state" --start background; then echo "self-update was not refused"; exit 1; fi
+          [ "$(cat "$app/VERSION")" = "$original_version" ] || { echo "the app version changed"; exit 1; }
+          curl -fsS -o /dev/null http://127.0.0.1:8765/ || { echo "the original app no longer answers"; exit 1; }
           if "$py" -I jcc/update_helper.py --package "$RUNNER_TEMP/upd/9.9.10.zip" --sha256 "$(cat "$RUNNER_TEMP/upd/9.9.10.zip.sha256")" \
               --version 9.9.10 --app-dir "$app" --state "$state" --start background; then echo "a version that never starts was kept"; exit 1; fi
-          [ "$(cat "$app/VERSION")" = 9.9.9 ] || { echo "the version before was not put back"; exit 1; }
+          [ "$(cat "$app/VERSION")" = "$original_version" ] || { echo "the app version changed"; exit 1; }
           for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8765/ && break; sleep 1; done
           curl -fsS -o /dev/null http://127.0.0.1:8765/ || { echo "the version put back does not answer"; exit 1; }
-          echo "a version that never started was rolled back to 9.9.9, which answers again"
-          echo "the update log:"; tail -n 25 "$state/update.log"
+          echo "both prepared packages were refused; the original app still answers"
           bash "$app/uninstall.sh" --quiet

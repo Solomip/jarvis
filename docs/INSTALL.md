@@ -157,7 +157,16 @@ packages and attach them to that tag's GitHub release.
 
 ## Updates
 
-From version 0.1.4 on, JARVIS keeps itself up to date (Settings, Updates):
+Self-updates are disabled in this copy of JARVIS, in code. It never checks for,
+downloads or installs its own updates, including a previously staged package.
+Neither `config/local.toml`, `update-settings.json`, legacy buttons/API calls nor
+the standalone `jcc/update_helper.py` can enable them. Settings shows this restriction.
+Existing downloaded files are left untouched and ignored. Import and memory features
+are unchanged. This does not disable updates performed by third-party tools themselves.
+
+The following describes the upstream updater, which is disabled in this copy:
+
+From version 0.1.4 on, upstream JARVIS keeps itself up to date (Settings, Updates):
 
 - **Automatically** (the usual setting): once a day JARVIS asks GitHub, where its releases are published, which version
   is the newest. Nothing about you is sent. A newer version is fetched in the background and installed the next time

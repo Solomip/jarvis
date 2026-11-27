@@ -152,7 +152,8 @@ def test(tmp: Path) -> None:
     check(not (app / "jcc" / "retired_module.py").exists(), "a file only the older version shipped was removed")
     check((links / "JARVIS.lnk").is_file(), "the shortcut is still there")
 
-    print("Updating it with JARVIS's own install helper, as an automatic update does")
+    print("Checking that JARVIS's legacy update helper refuses prepared packages")
+    original_version = (app / "VERSION").read_text("utf-8").strip()
     sys.path.insert(0, str(build.REPO))
     from jcc import update_helper
 
@@ -176,17 +177,17 @@ def test(tmp: Path) -> None:
     next_zip, broken_zip = tmp / "next.zip", tmp / "broken.zip"
     sha = repackaged(zip_path, next_zip, "9.9.9")
     result = update_helper.run_update(next_zip, sha, "9.9.9", app, state, "none", run=helper_run, alive=lambda: False, pause=lambda s: None)
-    check(result["ok"], f"the update went through: {result.get('problem')}")
-    check((app / "VERSION").read_text("utf-8").strip() == "9.9.9", "the app is the new version")
+    check(not result["ok"] and not result["rolled_back"], "self-update is refused without changing the app")
+    check((app / "VERSION").read_text("utf-8").strip() == original_version, "the app version is unchanged")
     local = tomllib.loads(settings.read_text("utf-8"))
     check(local["safety"]["private_terms"] == ["kept-term"] and local["paths"]["vault"] == str(vault), "config/local.toml survived the update")
     check((app / "my own notes.txt").read_text("utf-8") == "mine", "a file of the person's own survived the update")
-    check(len(list((state / "update-backups").glob("*.zip"))) == 1, "a copy of the version before was kept")
+    check(not list((state / "update-backups").glob("*.zip")), "no update backup was created")
 
     sha = repackaged(zip_path, broken_zip, "9.9.10", "throw 'this installer fails'")
     result = update_helper.run_update(broken_zip, sha, "9.9.10", app, state, "none", run=helper_run, alive=lambda: False, pause=lambda s: None)
-    check(not result["ok"] and result["rolled_back"], "an update whose installer fails is undone")
-    check((app / "VERSION").read_text("utf-8").strip() == "9.9.9", "the version before it is back")
+    check(not result["ok"] and not result["rolled_back"], "a broken package is refused without running its installer")
+    check((app / "VERSION").read_text("utf-8").strip() == original_version, "the app version is still unchanged")
     check((app / "my own notes.txt").read_text("utf-8") == "mine", "and the person's own file is still there")
 
     print("Installing again from JARVIS's own Python, as JARVIS's update helper does (it runs on that Python, in this folder)")

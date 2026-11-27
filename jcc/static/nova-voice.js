@@ -1672,6 +1672,11 @@ async function openSettings(tab = 'assistant') {
     let u;
     try { u = await api('/api/updates'); } catch (error) { if (showing === 'updates') pane.textContent = error.message; return; }
     if (showing !== 'updates') return;
+    if (u.disabled) {
+      pane.innerHTML = '<h3>Updates</h3><p>This is <b>JARVIS ' + esc(u.current) + '</b>.</p>' +
+        '<p>Self-updates are disabled in this copy. Saved settings cannot enable checking, downloading or installing updates.</p>';
+      return;
+    }
     const when = at => at ? new Date(at * 1000).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
     const result = u.result || {};
     let said;
